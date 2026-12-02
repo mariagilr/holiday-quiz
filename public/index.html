@@ -58,9 +58,11 @@ function piano(m,t,d,out,v,np){const a=ac(),f=mf(m),T=Math.min(Math.max(3.2-(m-4
  if(np>3){NB=NB||(()=>{const b=a.createBuffer(1,1200,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<1200;i++)x[i]=(Math.random()*2-1)*(1-i/1200);return b})();
   const n=a.createBufferSource(),bp=a.createBiquadFilter(),ng=a.createGain();n.buffer=NB;bp.type='bandpass';bp.frequency.value=Math.min(4000,f*3);ng.gain.value=v*.6;n.connect(bp);bp.connect(ng);ng.connect(out);n.start(t);MO.push(n)}}
 const SN=['Jingle Bells','We Wish You a Merry Christmas','Ode to Joy','Deck the Halls'];
+const Q_SONG={1:1,2:3,3:2,4:2,5:0,6:1,7:3,9:2,10:2,11:1,12:2,13:2,14:3,15:0,16:1,17:3,18:0,19:1};
+const songIdx=num=>Q_SONG[num]??(num%SONGS.length);
 function duck(on){duckOn=on;if(musG&&AC)musG.gain.setTargetAtTime(on?.15:.5,AC.currentTime,.2)}
 function playMusic(k){stopMusic();if(!musOn||role!=='host'||!ac())return;const tok=++musTok;musG=AC.createGain();musG.gain.value=duckOn?.15:.5;musG.connect(AC.destination);
- const S=SONGS[k%SONGS.length],key=[60,67,60,60][k%SONGS.length],bt=.48,TR=[[0,4,7],[5,9,12],[7,11,14]],bars=[];let tb=0;
+ const idx=songIdx(k),S=SONGS[idx],key=[60,67,60,60][idx],bt=.48,TR=[[0,4,7],[5,9,12],[7,11,14]],bars=[];let tb=0;
  S.forEach(([m,b])=>{const bi=Math.floor(tb/4);(bars[bi]=bars[bi]||[]).push([m,b,tb%4]);tb+=b});
  const ch=bars.map(B=>{let best=0,bs=-1;TR.forEach((c,i)=>{let s=0;(B||[]).forEach(([m,b,o])=>{if(c.some(p=>(p%12)===(((m-key)%12+12)%12)))s+=b*(o===0?2:1)});if(s>bs){bs=s;best=i}});return best});
  const go=()=>{if(tok!==musTok)return;MO=MO.filter(o=>1);const t0=AC.currentTime+.08;let t=t0;
@@ -99,7 +101,7 @@ function qv(m){const h=role==='host';
  else if(h)b.innerHTML='<div class="mapph">Players are placing their pins on the map…</div>';
  else{b.innerHTML='<div id="mp"></div><div class="row"><button id="lk" disabled>Lock in answer</button></div>';let pin=null;mk($('#mp'),1,ll=>{pin=ll;$('#lk').disabled=false});$('#lk').onclick=()=>{send({t:'ans',v:pin});lock()}}
  if(m.locked)lock();run(m);
- if(h){sfx('go');say(m.text);playMusic(m.num);$('.tm').insertAdjacentHTML('afterend','<div class="fact" style="margin:0 0 8px;font-size:.9rem">♪ '+SN[m.num%SONGS.length]+'</div>')}}
+ if(h){sfx('go');say(m.text);playMusic(m.num);$('.tm').insertAdjacentHTML('afterend','<div class="fact" style="margin:0 0 8px;font-size:.9rem">♪ '+SN[songIdx(m.num)]+'</div>')}}
 function rv(m){stopMusic();const h=role==='host',me=m.me||{},ans=m.type==='mc'?m.opts[m.correct]:m.place;
  const top=h?'':'<div class="card"><div class="big2">'+(me.answered?(me.ok?'Correct!':'Not quite.'):'Time’s up!')+'</div><div class="res">+'+me.pts+' points · rank #'+me.rank+' · '+me.score+' total'+(m.type==='map'&&me.answered?' · '+me.km.toLocaleString()+' km away':'')+'</div></div>';
  const body=m.type==='mc'?'<div class="opts">'+m.opts.map((o,i)=>'<button disabled class="'+(i===m.correct?'ok':(!h&&i===me.v?'bad':''))+'">'+(i===m.correct?'✓ ':'')+esc(o)+(h?' <span class="cnt">'+m.counts[i]+'</span>':'')+'</button>').join('')+'</div>':'<div id="mp"></div><p class="fact">Green = correct spot'+(h?', blue = players':', red = your pin')+'</p>';
