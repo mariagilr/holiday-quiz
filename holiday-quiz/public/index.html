@@ -16,7 +16,12 @@ input{width:100%;margin-bottom:10px;background:var(--bg);color:var(--ink)}
 .mapw path{fill:var(--land);stroke:var(--mut);stroke-width:.6;vector-effect:non-scaling-stroke}.zb{position:absolute;right:8px;top:8px;display:grid;gap:4px}.zb button{padding:4px 12px}
 .pin{font-size:4rem;font-weight:900;letter-spacing:.15em;color:var(--acc)}.center{text-align:center}.big2{font-size:2rem;font-weight:900}
 .lb{display:flex;justify-content:space-between;padding:6px 0;font-weight:700;font-size:1.1rem}.chip{display:inline-block;background:var(--bg);border-radius:20px;padding:4px 12px;margin:3px}
-</style></head><body><main id="app"></main><script>
+.opts button{border:3px solid var(--mut)!important}.opts .ok{border-color:var(--ok)!important}.opts .bad{border-color:var(--bad)!important}
+.em{height:30vh;display:grid;place-items:center;font-size:6rem;border-radius:10px;margin-bottom:12px}.sm{max-height:22vh}.em.sm{height:16vh;font-size:3.5rem}
+#tg{position:fixed;top:8px;right:8px;z-index:5;display:flex;gap:6px}#tg button{padding:6px 10px;background:var(--card);color:var(--ink)}
+.x2{background:var(--acc);color:#fff;font-weight:900;text-align:center;border-radius:10px;padding:8px;margin-bottom:10px;font-size:1.2rem}
+.sol{font-size:1.35rem}.ghost{background:var(--card);color:var(--ink)}main{padding:48px 16px 140px}
+</style></head><body><div id="tg"></div><main id="app"></main><script>
 const $=s=>document.querySelector(s),app=$('#app'),role=location.search.includes('host')?'host':'player',C=['#e21b3c','#1368ce','#c78f00','#26890c'],S=['▲','◆','●','■'];
 if(role==='host')document.body.className='host';
 let ws,W='',tmr,endAt=0,sess=JSON.parse(sessionStorage.s||'null'),cm=null;
@@ -30,36 +35,58 @@ function conn(){ws=new WebSocket((location.protocol==='https:'?'wss://':'ws://')
   if(m.s==='locked')return lock();render(m)};
  ws.onclose=()=>setTimeout(conn,1500)}
 function save(o){sess=o;sessionStorage.s=JSON.stringify(o)}
-function img(m,b){return '<img id="pic" class="pic" alt="" src="'+esc(m.img)+'"'+(b?' style="filter:blur(18px)"':'')+'>'}
-function run(m){endAt=Date.now()+m.ms;tmr=setInterval(()=>{const f=Math.max(0,(endAt-Date.now())/m.lim),b=$('#tb'),p=$('#pic');if(b)b.style.width=f*100+'%';if(m.blur&&p)p.style.filter='blur('+18*f+'px)'},100)}
 function joinForm(msg){const q=new URLSearchParams(location.search);
- app.innerHTML='<div class="card center"><h1>🎄 Holiday Traditions Quiz</h1><p>Enter the PIN shown on the host’s screen</p><input id="pin" inputmode="numeric" placeholder="Game PIN" value="'+esc(q.get('pin')||'')+'"><input id="nm" maxlength="16" placeholder="Your name"><button id="go">Join game</button><p class="res" style="color:var(--bad)">'+esc(msg||'')+'</p><p><a href="?host">Host a game</a></p></div>';
- $('#go').onclick=()=>{const pin=$('#pin').value.trim(),name=$('#nm').value.trim();save({pin,name});send({t:'join',pin,name})}}
+ app.innerHTML='<div class="card center"><h1>🎄 Holiday Traditions Quiz</h1><p>Enter the PIN shown on the host’s screen</p><input id="pin" inputmode="numeric" placeholder="Game PIN" value="'+esc(q.get('pin')||'')+'"><input id="nm" maxlength="16" placeholder="Your name"><button id="go">Join game</button><p class="res" style="color:var(--bad)">'+esc(msg||'')+'</p></div>';
+ $('#go').onclick=()=>{ac();const pin=$('#pin').value.trim(),name=$('#nm').value.trim();save({pin,name});send({t:'join',pin,name})}}
 function render(m){cm=m;clearInterval(tmr);
  if(m.s==='err'){sess=null;sessionStorage.removeItem('s');return joinForm(m.msg)}
  if(role==='host'&&m.pin)save({pin:m.pin});
  ({lobby,info,q:qv,reveal:rv,end})[m.s](m)}
-function lobby(m){const h=role==='host';
+let AC,sfxOn=true,musOn=true,voxOn=true,musG=null,musTok=0,lastTick=-1,lastN=0;
+const ac=()=>{try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}return AC};
+const mf=m=>440*2**((m-69)/12);
+function tone(m,t,d,o){o=o||{};const a=ac();if(!a)return;const os=a.createOscillator(),g=a.createGain();os.type=o.type||'triangle';os.frequency.value=mf(m);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(o.v||.12,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+d);os.connect(g);g.connect(o.out||a.destination);os.start(t);os.stop(t+d+.05)}
+function sfx(k){if(!sfxOn||!ac())return;const t=AC.currentTime,P={ok:[[72,0,.15],[76,.12,.15],[79,.24,.35]],bad:[[55,0,.25],[50,.2,.4]],lock:[[84,0,.08]],tick:[[96,0,.04]],join:[[79,0,.12],[84,.1,.2]],go:[[67,0,.12],[72,.12,.12],[76,.24,.12],[84,.36,.4]],rev:[[76,0,.12],[83,.12,.3]],win:[[72,0,.15],[76,.15,.15],[79,.3,.15],[84,.45,.5],[79,.7,.15],[84,.85,.6]]}[k]||[];P.forEach(([m,d,l])=>tone(m,t+d,l,{type:k==='bad'?'sawtooth':'triangle',v:k==='bad'?.07:.12}))}
+const SONGS=[[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],[65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,.5],[64,.5],[62,1],[62,1],[64,1],[62,2],[67,2]],
+[[62,1],[67,1],[67,.5],[69,.5],[67,.5],[66,.5],[64,1],[64,1],[64,1],[69,1],[69,.5],[71,.5],[69,.5],[67,.5],[66,1],[62,1],[62,1],[71,1],[71,.5],[72,.5],[71,.5],[69,.5],[67,1],[64,1],[62,.5],[62,.5],[64,1],[69,1],[66,1],[67,3]]];
+function playMusic(k){stopMusic();if(!musOn||role!=='host'||!ac())return;const tok=++musTok;musG=AC.createGain();musG.gain.value=.5;musG.connect(AC.destination);const S=SONGS[k%2],bt=.4;
+ const go=()=>{if(tok!==musTok)return;let t=AC.currentTime+.05;S.forEach(([m,b])=>{tone(m,t,b*bt*.95,{v:.05,out:musG});tone(m+12,t,b*bt*.6,{v:.02,out:musG,type:'sine'});t+=b*bt});setTimeout(go,(t-AC.currentTime)*1000)};go()}
+function stopMusic(){musTok++;if(musG){try{musG.gain.setTargetAtTime(0,AC.currentTime,.1)}catch(e){}musG=null}}
+function say(t){if(!voxOn||role!=='host'||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),V=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),f=V.find(v=>/female|samantha|zira|aria|jenny|susan|karen|moira|tessa|hazel|libby|sonia/i.test(v.name))||V.find(v=>/google us english/i.test(v.name))||V[0];if(f)u.voice=f;u.pitch=1.2;u.rate=.97;speechSynthesis.speak(u)}
+function tg(){const d=$('#tg'),b=(id,on,l)=>'<button id="'+id+'" style="opacity:'+(on?1:.4)+'">'+l+'</button>';
+ d.innerHTML=(role==='host'?b('tv',voxOn,'🗣️')+b('tm',musOn,'🎵'):'')+b('ts',sfxOn,'🔔');
+ const t=(id,f)=>{const e=$('#'+id);if(e)e.onclick=()=>{f();tg()}};
+ t('tv',()=>{voxOn=!voxOn;if(!voxOn&&window.speechSynthesis)speechSynthesis.cancel()});t('tm',()=>{musOn=!musOn;if(!musOn)stopMusic();else if(cm&&cm.s==='q')playMusic(cm.num)});t('ts',()=>{sfxOn=!sfxOn;ac()})}
+const bk=()=>role==='host'?'<button class="ghost" id="bk">◀ Back</button>':'';
+const bkh=()=>{const b=$('#bk');if(b)b.onclick=()=>send({t:'back'})};
+function img(m,b,sm){return m.img?'<img id="pic" class="pic'+(sm?' sm':'')+'" alt="" src="'+esc(m.img)+'"'+(b?' style="filter:blur(18px)"':'')+'>':'<div class="pic em'+(sm?' sm':'')+'" style="background:'+esc(m.bg||'#888')+'">'+esc(m.e||'🎄')+'</div>'}
+function run(m){endAt=Date.now()+m.ms;lastTick=-1;tmr=setInterval(()=>{const l=endAt-Date.now(),f=Math.max(0,l/m.lim),b=$('#tb'),p=$('#pic'),s=Math.ceil(l/1000);if(b)b.style.width=f*100+'%';if(m.blur&&p)p.style.filter='blur('+18*f+'px)';if(s<=5&&s>0&&s!==lastTick){lastTick=s;sfx('tick')}},100)}
+function lobby(m){stopMusic();const h=role==='host';if(h&&m.names.length>lastN)sfx('join');lastN=m.names.length;
  app.innerHTML=h?'<div class="card center"><p>Go to <b>'+esc(location.host)+'</b> and enter the PIN</p><div class="pin">'+m.pin+'</div><p>or open '+esc(location.origin)+'/?pin='+m.pin+'</p><p>'+m.names.map(n=>'<span class="chip">'+esc(n)+'</span>').join('')+'</p><button id="st"'+(m.names.length?'':' disabled')+'>Start game ('+m.names.length+' players)</button></div>':'<div class="card center"><h1>You’re in, '+esc(sess.name)+'!</h1><p>Waiting for the host to start… ('+m.names.length+' players)</p></div>';
- if(h)$('#st').onclick=()=>send({t:'start'})}
-function info(m){app.innerHTML=img(m)+'<div class="card"><h2>'+esc(m.text)+'</h2>'+(role==='host'?'<div class="row"><button id="nx">Continue</button></div>':'<p class="fact">Waiting for the host…</p>')+'</div>';if(role==='host')$('#nx').onclick=()=>send({t:'next'})}
-function lock(){if(role==='host')return;const b=$('#body');if(!b||$('#lkd'))return;b.querySelectorAll('button').forEach(x=>x.disabled=true);const mp=$('#mp');if(mp)mp.dataset.lk=1;b.insertAdjacentHTML('beforeend','<div id="lkd" class="res">Answer locked in ✔ Waiting for the others…</div>')}
+ if(h)$('#st').onclick=()=>{ac();sfx('go');send({t:'start'})}}
+function info(m){stopMusic();const h=role==='host';
+ app.innerHTML=img(m)+'<div class="card"><h2>'+esc(m.text)+'</h2>'+(h?'<div class="row"><button id="nx">Continue</button>'+bk()+'</div>':'<p class="fact">Waiting for the host…</p>')+'</div>';
+ if(h){$('#nx').onclick=()=>send({t:'next'});bkh();say(m.text)}}
+function lock(){if(role==='host')return;const b=$('#body');if(!b||$('#lkd'))return;sfx('lock');b.querySelectorAll('button').forEach(x=>x.disabled=true);const mp=$('#mp');if(mp)mp.dataset.lk=1;b.insertAdjacentHTML('beforeend','<div id="lkd" class="res">Answer locked in ✔ Waiting for the others…</div>')}
 function qv(m){const h=role==='host';
- app.innerHTML='<div class="bar"><span>Question '+m.num+' of '+m.total+'</span><span id="ans">'+(h?m.answered+' of '+m.n+' answered':'')+'</span></div><div class="tm"><i id="tb"></i></div>'+img(m,m.blur)+'<div class="card"><h2>'+esc(m.text)+'</h2><div id="body"></div></div>'+(h?'<div class="row"><button id="rv">Show answer now</button></div>':'');
- const b=$('#body');if(h)$('#rv').onclick=()=>send({t:'reveal'});
- if(m.type==='mc'){b.innerHTML='<div class="opts">'+m.opts.map((o,i)=>'<button data-i="'+i+'" style="border-color:'+C[i]+'"'+(h?' disabled':'')+'><b style="color:'+C[i]+'">'+S[i]+'</b> '+esc(o)+'</button>').join('')+'</div>';
+ app.innerHTML=(m.x>1?'<div class="x2">⭐ DOUBLE POINTS ×2 ⭐</div>':'')+'<div class="bar"><span>Question '+m.num+' of '+m.total+'</span><span id="ans">'+(h?m.answered+' of '+m.n+' answered':'')+'</span></div><div class="tm"><i id="tb"></i></div>'+img(m,m.blur)+'<div class="card"><h2>'+esc(m.text)+'</h2><div id="body"></div></div>'+(h?'<div class="row"><button id="rv">Show answer now</button>'+bk()+'</div>':'');
+ const b=$('#body');if(h){$('#rv').onclick=()=>send({t:'reveal'});bkh()}
+ if(m.type==='mc'){b.innerHTML='<div class="opts">'+m.opts.map((o,i)=>'<button data-i="'+i+'"'+(h?' disabled':'')+'>'+esc(o)+'</button>').join('')+'</div>';
   if(!h)b.querySelectorAll('button').forEach(x=>x.onclick=()=>{send({t:'ans',v:+x.dataset.i});x.classList.add('sel');lock()})}
  else if(h)b.innerHTML='<div class="mapph">Players are placing their pins on the map…</div>';
  else{b.innerHTML='<div id="mp"></div><div class="row"><button id="lk" disabled>Lock in answer</button></div>';let pin=null;mk($('#mp'),1,ll=>{pin=ll;$('#lk').disabled=false});$('#lk').onclick=()=>{send({t:'ans',v:pin});lock()}}
- if(m.locked)lock();run(m)}
-function rv(m){const h=role==='host',me=m.me||{};
- const top=h?'':'<div class="card"><div class="big2">'+(me.answered?(me.ok?'Correct!':(m.type==='map'?'Not quite':'Not quite.')):'Time’s up!')+'</div><div class="res">+'+me.pts+' points · rank #'+me.rank+' · '+me.score+' total'+(m.type==='map'&&me.answered?' · '+me.km.toLocaleString()+' km away':'')+'</div></div>';
- const body=m.type==='mc'?'<div class="opts">'+m.opts.map((o,i)=>'<button disabled style="border-color:'+C[i]+'" class="'+(i===m.correct?'ok':(!h&&i===me.v?'bad':''))+'">'+(i===m.correct?'✓ ':'')+esc(o)+(h?' <span class="cnt">'+m.counts[i]+'</span>':'')+'</button>').join('')+'</div>':'<div id="mp"></div><p class="fact">Green = correct spot'+(h?', blue = players':', red = your pin')+'</p>';
- app.innerHTML=top+'<div class="card"><h2>'+esc(m.text)+'</h2>'+body+'<div class="fact">'+(m.tag?'<b>['+m.tag+']</b> ':'')+(m.pct!=null?'<b>'+m.pct+'% got this right.</b> ':'')+esc(m.fact)+'</div></div>'+
- (h?'<div class="card"><h2>Scoreboard</h2>'+m.board.map((x,i)=>'<div class="lb"><span>'+(i+1)+'. '+esc(x.name)+'</span><span>'+x.score+(x.gain?' <small>+'+x.gain+'</small>':'')+'</span></div>').join('')+'</div><div class="row"><button id="nx">'+(m.last?'Final results':'Next')+'</button></div>':'<p class="fact center">Waiting for the host…</p>');
+ if(m.locked)lock();run(m);
+ if(h){sfx('go');say(m.text+(m.opts?' Is it: '+m.opts.join(', or ')+'?':''));playMusic(m.num)}}
+function rv(m){stopMusic();const h=role==='host',me=m.me||{},ans=m.type==='mc'?m.opts[m.correct]:m.place;
+ const top=h?'':'<div class="card"><div class="big2">'+(me.answered?(me.ok?'Correct!':'Not quite.'):'Time’s up!')+'</div><div class="res">+'+me.pts+' points · rank #'+me.rank+' · '+me.score+' total'+(m.type==='map'&&me.answered?' · '+me.km.toLocaleString()+' km away':'')+'</div></div>';
+ const body=m.type==='mc'?'<div class="opts">'+m.opts.map((o,i)=>'<button disabled class="'+(i===m.correct?'ok':(!h&&i===me.v?'bad':''))+'">'+(i===m.correct?'✓ ':'')+esc(o)+(h?' <span class="cnt">'+m.counts[i]+'</span>':'')+'</button>').join('')+'</div>':'<div id="mp"></div><p class="fact">Green = correct spot'+(h?', blue = players':', red = your pin')+'</p>';
+ app.innerHTML=top+'<div class="card sol"><b>'+(m.type==='mc'?'✓ ':'📍 ')+esc(ans)+'</b><div class="fact" style="font-size:1.1rem;color:inherit">'+(m.tag?'<b>['+m.tag+']</b> ':'')+(m.pct!=null?'<b>'+m.pct+'% got this right.</b> ':'')+esc(m.fact)+'</div></div>'+img(m,0,1)+'<div class="card"><h2>'+esc(m.text)+'</h2>'+body+'</div>'+
+ (h?'<div class="card"><h2>Scoreboard</h2>'+m.board.map((x,i)=>'<div class="lb"><span>'+(i+1)+'. '+esc(x.name)+'</span><span>'+x.score+(x.gain?' <small>+'+x.gain+'</small>':'')+'</span></div>').join('')+'</div><div class="row"><button id="nx">'+(m.last?'Final results':'Next')+'</button>'+bk()+'</div>':'<p class="fact center">Waiting for the host…</p>');
  if(m.type==='map'){const M=mk($('#mp'),0),pins=(h?m.pins||[]:[]).map(p=>({p,c:'#1368ce',r:2.2}));if(!h&&me.pin)pins.push({p:me.pin,c:'#c0392b',r:3.5});pins.push({p:m.ll,c:'#26890c',r:4.5});M.pins=pins;M.fit([m.ll,...(h?m.pins||[]:me.pin?[me.pin]:[])])}
- if(h)$('#nx').onclick=()=>send({t:'next'})}
-function end(m){const h=role==='host',me=m.me||{};app.innerHTML='<div class="card center"><div class="big2">🏆 Final results</div>'+(h?'':'<p class="res">You finished #'+me.rank+' with '+me.score+' points</p>')+m.board.map((x,i)=>'<div class="lb"><span>'+['🥇','🥈','🥉'][i]+(i>2?(i+1)+'.':'')+' '+esc(x.name)+'</span><span>'+x.score+'</span></div>').join('')+'</div>'}
+ if(h){$('#nx').onclick=()=>send({t:'next'});bkh();sfx('rev');say((m.type==='mc'?'The answer is ':'It is ')+ans+'. '+m.fact)}else sfx(me.ok?'ok':'bad')}
+function end(m){stopMusic();sfx('win');const h=role==='host',me=m.me||{};
+ app.innerHTML='<div class="card center"><div class="big2">🏆 Final results</div>'+(h?'':'<p class="res">You finished #'+me.rank+' with '+me.score+' points</p>')+m.board.map((x,i)=>'<div class="lb"><span>'+['🥇','🥈','🥉'][i]+(i>2?(i+1)+'.':'')+' '+esc(x.name)+'</span><span>'+x.score+'</span></div>').join('')+'</div>'+(h?'<div class="row">'+bk()+'</div>':'');
+ if(h){bkh();say('Thanks for playing! Congratulations to the winners.')}}
 function mk(box,inter,onPick){box.className='mapw';box.innerHTML='<svg viewBox="0 0 360 180"><path d="'+W+'"/><g></g></svg>'+(inter?'<div class="zb"><button>+</button><button>−</button></div>':'');
  const sv=box.querySelector('svg'),g=sv.querySelector('g'),M={pins:[]},v={x:0,y:0,w:360,h:180};
  const draw=()=>{const s=v.w/360;g.innerHTML=M.pins.map(p=>'<circle cx="'+(p.p[0]+180)+'" cy="'+(90-p.p[1])+'" r="'+(p.r||3)*s+'" fill="'+p.c+'" stroke="#fff" stroke-width="'+s*.8+'"/>').join('')};
@@ -73,5 +100,5 @@ function mk(box,inter,onPick){box.className='mapw';box.innerHTML='<svg viewBox="
   box.onpointermove=e=>{if(!d)return;const r=sv.getBoundingClientRect(),dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>5)d.m=1;if(d.m){v.x=d.vx-dx/r.width*v.w;v.y=d.vy-dy/r.width*v.w;set()}};
   box.onpointerup=e=>{if(d&&!d.m&&!box.dataset.lk){const[px,py]=pt(e),ll=[px-180,90-py];M.pins=[{p:ll,c:'#c0392b',r:3.5}];draw();onPick(ll)}d=null}}
  draw();return M}
-conn();if(role==='player'&&!sess)joinForm();
+tg();conn();if(role==='player'&&!sess)joinForm();
 </script></body></html>

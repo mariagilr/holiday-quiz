@@ -17,26 +17,28 @@ function cur(g,p){const m={...g.cur};
  if(p&&(m.s==='reveal'||m.s==='end'))m.me=p.me;
  if(p&&m.s==='q'&&p.ans)m.locked=true;return m}
 function bcast(g,o){g.cur=o;send(g.host,cur(g,null));plist(g).forEach(p=>send(p.ws,cur(g,p)))}
-function next(g){clearTimeout(g.tm);g.n++;
+function next(g){clearTimeout(g.tm);g.n++;g.snap=g.snap||{};g.snap[g.n]=Object.fromEntries(plist(g).map(p=>[p.name,p.score]));
  if(g.n>=Q.length){const b=board(g);plist(g).forEach(p=>p.me={score:p.score,rank:b.findIndex(x=>x.name===p.name)+1});return bcast(g,{s:'end',board:b.slice(0,10)})}
- const q=Q[g.n];if(q.t==='info')return bcast(g,{s:'info',text:q.q,img:q.i});
+ const q=Q[g.n];if(q.t==='info')return bcast(g,{s:'info',text:q.q,img:q.i,e:q.e,bg:q.bg});
  const lim=q.t==='map'?TM:TL;g.q=q;g.lim=lim;g.dl=Date.now()+lim*1000;
  g.order=q.t==='mc'?q.o.map((_,i)=>i).sort(()=>Math.random()-.5):null;
  plist(g).forEach(p=>{p.ans=null;p.gain=0});
- bcast(g,{s:'q',type:q.t,text:q.q,img:q.i,blur:q.b,opts:g.order&&g.order.map(i=>q.o[i]),num:Q.slice(0,g.n+1).filter(x=>x.t!=='info').length,total:TOTAL,dl:g.dl,lim:lim*1000,answered:0,n:live(g).length});
+ bcast(g,{s:'q',type:q.t,text:q.q,img:q.i,e:q.e,bg:q.bg,x:q.x||1,blur:q.b,opts:g.order&&g.order.map(i=>q.o[i]),num:Q.slice(0,g.n+1).filter(x=>x.t!=='info').length,total:TOTAL,dl:g.dl,lim:lim*1000,answered:0,n:live(g).length});
  g.tm=setTimeout(()=>reveal(g),lim*1000+400)}
 function reveal(g){if(g.cur.s!=='q')return;clearTimeout(g.tm);const q=g.q;
  plist(g).forEach(p=>{p.gain=p.ans?p.ans.pts:0;p.score+=p.gain});
  const b=board(g),counts=g.order&&g.order.map(()=>0);
  if(counts)plist(g).forEach(p=>{if(p.ans)counts[p.ans.v]++});
  plist(g).forEach(p=>{const a=p.ans;p.me={answered:!!a,ok:!!a&&a.ok,pts:p.gain,score:p.score,rank:b.findIndex(x=>x.name===p.name)+1,km:a&&a.km,pin:a&&q.t==='map'?a.v:null,v:a?a.v:null}});
- bcast(g,{s:'reveal',type:q.t,text:q.q,img:q.i,opts:g.order&&g.order.map(i=>q.o[i]),correct:g.order?g.order.indexOf(0):null,ll:q.ll||null,fact:q.f,pct:q.p,tag:q.tag,counts,board:b.slice(0,5),pins:q.t==='map'?plist(g).filter(p=>p.ans).map(p=>p.ans.v):null,last:g.n>=Q.length-1})}
+ bcast(g,{s:'reveal',type:q.t,text:q.q,img:q.i,e:q.e,bg:q.bg,x:q.x||1,place:q.place,opts:g.order&&g.order.map(i=>q.o[i]),correct:g.order?g.order.indexOf(0):null,ll:q.ll||null,fact:q.f,pct:q.p,tag:q.tag,counts,board:b.slice(0,5),pins:q.t==='map'?plist(g).filter(p=>p.ans).map(p=>p.ans.v):null,last:g.n>=Q.length-1})}
 function answer(g,p,v){if(g.cur.s!=='q'||p.ans)return;const q=g.q,f=Math.max(0,(g.dl-Date.now())/(g.lim*1000));
  if(q.t==='mc'){if(!Number.isInteger(v)||v<0||v>=g.order.length)return;const ok=g.order[v]===0;p.ans={v,ok,pts:ok?Math.round(500+500*f):0}}
  else{if(!Array.isArray(v)||v.length!==2||!v.every(Number.isFinite)||Math.abs(v[0])>180||Math.abs(v[1])>90)return;
-  const km=Math.round(hav(v,q.ll)),sc=q.x===2?300:1500;p.ans={v,km,ok:km<50,pts:Math.round((q.x||1)*1000*Math.exp(-km/sc)*(.7+.3*f))}}
+  const km=Math.round(hav(v,q.ll)),sc=1500;p.ans={v,km,ok:km<50,pts:Math.round((q.x||1)*1000*Math.exp(-km/sc)*(.7+.3*f))}}
  g.cur.answered=plist(g).filter(x=>x.ans).length;send(g.host,{s:'prog',answered:g.cur.answered,n:live(g).length});send(p.ws,{s:'locked'});
  if(live(g).every(x=>x.ans))reveal(g)}
+function back(g){const s=g.cur.s;if(s==='lobby')return;const t=s==='reveal'?g.n:g.n-1;if(t<0)return;const sn=(g.snap&&g.snap[t])||{};
+ plist(g).forEach(p=>{p.score=sn[p.name]||0;p.gain=0;p.ans=null});g.n=t-1;next(g)}
 wss.on('connection',ws=>{ws.alive=1;ws.on('pong',()=>ws.alive=1);
  ws.on('message',raw=>{let m;try{m=JSON.parse(raw)}catch{return}
   if(m.t==='host'){let g=games[m.pin];
@@ -52,7 +54,7 @@ wss.on('connection',ws=>{ws.alive=1;ws.on('pong',()=>ws.alive=1);
   if(ws.role==='host'){
    if(m.t==='start'&&g.cur.s==='lobby'&&g.players.size)next(g);
    else if(m.t==='next'&&['info','reveal'].includes(g.cur.s))next(g);
-   else if(m.t==='reveal')reveal(g)}
+   else if(m.t==='reveal')reveal(g);else if(m.t==='back')back(g)}
   else if(m.t==='ans'&&ws.p)answer(g,ws.p,m.v)});
  ws.on('close',()=>{const g=ws.g,p=ws.p;if(!g||!p||p.ws!==ws)return;p.ws=null;
   if(g.cur.s==='lobby'){g.players.delete(p.name.toLowerCase());send(g.host,cur(g))}
