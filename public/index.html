@@ -50,24 +50,32 @@ function sfx(k){if(!sfxOn||!ac())return;const t=AC.currentTime,P={ok:[[72,0,.15]
 const SONGS=[[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],[65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,.5],[64,.5],[62,1],[62,1],[64,1],[62,2],[67,2]],
 [[62,1],[67,1],[67,.5],[69,.5],[67,.5],[66,.5],[64,1],[64,1],[64,1],[69,1],[69,.5],[71,.5],[69,.5],[67,.5],[66,1],[62,1],[62,1],[71,1],[71,.5],[72,.5],[71,.5],[69,.5],[67,1],[64,1],[62,.5],[62,.5],[64,1],[69,1],[66,1],[67,3]]];
 SONGS.push([[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[64,1.5],[62,.5],[62,2],[64,1],[64,1],[65,1],[67,1],[67,1],[65,1],[64,1],[62,1],[60,1],[60,1],[62,1],[64,1],[62,1.5],[60,.5],[60,2]],[[67,1.5],[65,.5],[64,1],[60,1],[62,1],[64,1],[65,1],[62,1],[64,1.5],[65,.5],[67,1],[60,1],[62,1],[64,1],[62,1],[60,1],[67,1.5],[65,.5],[64,1],[60,1],[62,1],[64,1],[65,1],[62,1],[64,1.5],[65,.5],[67,1],[60,1],[62,1],[64,1],[62,1],[60,1]]);let duckOn=false,sayId=0,MO=[];
-function piano(m,t,d,out,v,np){const a=ac(),f=mf(m),g=a.createGain(),lp=a.createBiquadFilter(),L=Math.max(d,.5)*1.6;lp.type='lowpass';lp.frequency.value=Math.min(5000,f*6);
- g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.008);g.gain.exponentialRampToValueAtTime(v*.35,t+.25);g.gain.exponentialRampToValueAtTime(.0008,t+L);g.connect(lp);lp.connect(out);
- [1,.45,.22,.1].slice(0,np||4).forEach((w,i)=>{const o=a.createOscillator(),pg=a.createGain();o.frequency.value=f*(i+1)*(i?1.0006:1);pg.gain.value=w;o.connect(pg);pg.connect(g);o.start(t);o.stop(t+L+.1);MO.push(o)})}
-function duck(on){duckOn=on;if(musG&&AC)musG.gain.setTargetAtTime(on?.2:.8,AC.currentTime,.2)}
-function playMusic(k){stopMusic();if(!musOn||role!=='host'||!ac())return;const tok=++musTok;musG=AC.createGain();musG.gain.value=duckOn?.2:.8;musG.connect(AC.destination);
+let NB=null;
+function piano(m,t,d,out,v,np){const a=ac(),f=mf(m),T=Math.min(Math.max(3.2-(m-48)*.045,.7),d*2+.35),lp=a.createBiquadFilter(),mix=a.createGain();lp.type='lowpass';lp.frequency.value=Math.min(7000,f*8);mix.connect(lp);lp.connect(out);
+ [1,.6,.38,.2,.12,.07].slice(0,np||5).forEach((w,i)=>{const k=i+1,fr=f*k*Math.sqrt(1+.0004*k*k),g=a.createGain(),end=t+T/(1+.6*i)+.05;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(w*v,t+.004);g.gain.exponentialRampToValueAtTime(w*v*.4,t+.12);g.gain.exponentialRampToValueAtTime(.0005,end);g.connect(mix);
+  ((i<2&&np>3)?[0,1.6]:[0]).forEach(dt=>{const o=a.createOscillator();o.frequency.value=fr;o.detune.value=dt;o.connect(g);o.start(t);o.stop(end+.05);MO.push(o)})});
+ if(np>3){NB=NB||(()=>{const b=a.createBuffer(1,1200,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<1200;i++)x[i]=(Math.random()*2-1)*(1-i/1200);return b})();
+  const n=a.createBufferSource(),bp=a.createBiquadFilter(),ng=a.createGain();n.buffer=NB;bp.type='bandpass';bp.frequency.value=Math.min(4000,f*3);ng.gain.value=v*.6;n.connect(bp);bp.connect(ng);ng.connect(out);n.start(t);MO.push(n)}}
+const SN=['Jingle Bells','We Wish You a Merry Christmas','Ode to Joy','Deck the Halls'];
+function duck(on){duckOn=on;if(musG&&AC)musG.gain.setTargetAtTime(on?.15:.5,AC.currentTime,.2)}
+function playMusic(k){stopMusic();if(!musOn||role!=='host'||!ac())return;const tok=++musTok;musG=AC.createGain();musG.gain.value=duckOn?.15:.5;musG.connect(AC.destination);
  const S=SONGS[k%SONGS.length],key=[60,67,60,60][k%SONGS.length],bt=.48,TR=[[0,4,7],[5,9,12],[7,11,14]],bars=[];let tb=0;
  S.forEach(([m,b])=>{const bi=Math.floor(tb/4);(bars[bi]=bars[bi]||[]).push([m,b,tb%4]);tb+=b});
  const ch=bars.map(B=>{let best=0,bs=-1;TR.forEach((c,i)=>{let s=0;(B||[]).forEach(([m,b,o])=>{if(c.some(p=>(p%12)===(((m-key)%12+12)%12)))s+=b*(o===0?2:1)});if(s>bs){bs=s;best=i}});return best});
  const go=()=>{if(tok!==musTok)return;MO=MO.filter(o=>1);const t0=AC.currentTime+.08;let t=t0;
-  S.forEach(([m,b])=>{piano(m,t,b*bt,musG,.12,4);t+=b*bt});
-  ch.forEach((ci,bi)=>{const s=t0+bi*4*bt;piano(key-24+[0,5,7][ci],s,4*bt,musG,.1,3);[0,1,2,1,0,1,2,1].forEach((x,j)=>piano(key-12+TR[ci][x],s+j*.5*bt,.5*bt,musG,.045,3))});
+  S.forEach(([m,b])=>{piano(m,t,b*bt,musG,.07,5);t+=b*bt});
+  ch.forEach((ci,bi)=>{const s=t0+bi*4*bt;piano(key-24+[0,5,7][ci],s,4*bt,musG,.05,3);[0,1,2,1,0,1,2,1].forEach((x,j)=>piano(key-12+TR[ci][x],s+j*.5*bt,.5*bt,musG,.03,3))});
   setTimeout(go,tb*bt*1000)};go()}
 function stopMusic(){musTok++;if(musG){try{musG.gain.setTargetAtTime(0,AC.currentTime,.12)}catch(e){}musG=null}
  const e=AC?AC.currentTime+.5:0;MO.forEach(o=>{try{o.stop(e)}catch(x){}});MO=[]}
 function pickVoice(){const V=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),F=/aria|jenny|sonia|ava|emma|michelle|libby|natasha|clara|samantha|serena|karen|moira|tessa|allison|susan|zira|hazel|joanna|salli|kendra|kimberly|amy|nicole|olivia|jane|fiona|victoria|female/i,W=V.filter(v=>F.test(v.name));
  for(const r of [/natural|neural|online|premium|enhanced/i,/google uk english female/i,/./]){const f=W.find(v=>r.test(v.name));if(f)return f}return V.find(v=>/natural|neural/i.test(v.name))||V[0]}
-function say(t){if(!voxOn||role!=='host'||!window.speechSynthesis)return;speechSynthesis.cancel();const id=++sayId,u=new SpeechSynthesisUtterance(t),f=pickVoice();if(f){u.voice=f;u.lang=f.lang}u.pitch=1.1;u.rate=.92;duck(true);
- const done=()=>{if(id===sayId)duck(false)};u.onend=done;u.onerror=done;setTimeout(done,Math.min(25000,4000+t.length*75));setTimeout(()=>speechSynthesis.speak(u),200)}
+function pickJa(){const V=speechSynthesis.getVoices().filter(v=>/^ja/i.test(v.lang));return V.find(v=>/kyoko|haruka|nanami|ayumi|sayaka|mizuki|female/i.test(v.name))||V.find(v=>/google/i.test(v.name))||V[0]}
+function say(t){if(!voxOn||role!=='host'||!window.speechSynthesis)return;speechSynthesis.cancel();const id=++sayId,JP=/[\u3040-\u30ff\u3400-\u9fff]/,parts=(t.match(/[\u3040-\u30ff\u3400-\u9fff]+|[^\u3040-\u30ff\u3400-\u9fff]+/g)||[t]).filter(p=>p.trim());duck(true);
+ const done=()=>{if(id===sayId)duck(false)};
+ const us=parts.map((p,i)=>{const ja=JP.test(p),u=new SpeechSynthesisUtterance(p),f=ja?pickJa():pickVoice();if(f){u.voice=f;u.lang=f.lang}else if(ja)u.lang='ja-JP';u.pitch=1.1;u.rate=ja?.85:.92;u.onerror=done;if(i===parts.length-1)u.onend=done;return u});
+ setTimeout(done,Math.min(25000,4000+t.length*75));setTimeout(()=>us.forEach(u=>speechSynthesis.speak(u)),200)}
 function tg(){const d=$('#tg'),b=(id,on,l)=>'<button id="'+id+'" style="opacity:'+(on?1:.4)+'">'+l+'</button>';
  d.innerHTML=(role==='host'&&(!AC||AC.state!=='running')?'<button id="en" style="background:var(--acc);color:#fff">🔊 Click to enable sound</button>':'')+(role==='host'?b('tv',voxOn,'🗣️')+b('tm',musOn,'🎵'):'')+b('ts',sfxOn,'🔔');
  const t=(id,f)=>{const e=$('#'+id);if(e)e.onclick=()=>{f();tg()}};
@@ -91,7 +99,7 @@ function qv(m){const h=role==='host';
  else if(h)b.innerHTML='<div class="mapph">Players are placing their pins on the map…</div>';
  else{b.innerHTML='<div id="mp"></div><div class="row"><button id="lk" disabled>Lock in answer</button></div>';let pin=null;mk($('#mp'),1,ll=>{pin=ll;$('#lk').disabled=false});$('#lk').onclick=()=>{send({t:'ans',v:pin});lock()}}
  if(m.locked)lock();run(m);
- if(h){sfx('go');say(m.text);playMusic(m.num)}}
+ if(h){sfx('go');say(m.text);playMusic(m.num);$('.tm').insertAdjacentHTML('afterend','<div class="fact" style="margin:0 0 8px;font-size:.9rem">♪ '+SN[m.num%SONGS.length]+'</div>')}}
 function rv(m){stopMusic();const h=role==='host',me=m.me||{},ans=m.type==='mc'?m.opts[m.correct]:m.place;
  const top=h?'':'<div class="card"><div class="big2">'+(me.answered?(me.ok?'Correct!':'Not quite.'):'Time’s up!')+'</div><div class="res">+'+me.pts+' points · rank #'+me.rank+' · '+me.score+' total'+(m.type==='map'&&me.answered?' · '+me.km.toLocaleString()+' km away':'')+'</div></div>';
  const body=m.type==='mc'?'<div class="opts">'+m.opts.map((o,i)=>'<button disabled class="'+(i===m.correct?'ok':(!h&&i===me.v?'bad':''))+'">'+(i===m.correct?'✓ ':'')+esc(o)+(h?' <span class="cnt">'+m.counts[i]+'</span>':'')+'</button>').join('')+'</div>':'<div id="mp"></div><p class="fact">Green = correct spot'+(h?', blue = players':', red = your pin')+'</p>';
