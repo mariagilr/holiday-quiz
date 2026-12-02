@@ -49,14 +49,14 @@ function tone(m,t,d,o){o=o||{};const a=ac();if(!a)return;const os=a.createOscill
 function sfx(k){if(!sfxOn||!ac())return;const t=AC.currentTime,P={ok:[[72,0,.15],[76,.12,.15],[79,.24,.35]],bad:[[55,0,.25],[50,.2,.4]],lock:[[84,0,.08]],tick:[[96,0,.04]],join:[[79,0,.12],[84,.1,.2]],go:[[67,0,.12],[72,.12,.12],[76,.24,.12],[84,.36,.4]],rev:[[76,0,.12],[83,.12,.3]],win:[[72,0,.15],[76,.15,.15],[79,.3,.15],[84,.45,.5],[79,.7,.15],[84,.85,.6]]}[k]||[];P.forEach(([m,d,l])=>tone(m,t+d,l,{type:k==='bad'?'sawtooth':'triangle',v:k==='bad'?.07:.12}))}
 const SONGS=[[[64,1],[64,1],[64,2],[64,1],[64,1],[64,2],[64,1],[67,1],[60,1.5],[62,.5],[64,4],[65,1],[65,1],[65,1.5],[65,.5],[65,1],[64,1],[64,1],[64,.5],[64,.5],[62,1],[62,1],[64,1],[62,2],[67,2]],
 [[62,1],[67,1],[67,.5],[69,.5],[67,.5],[66,.5],[64,1],[64,1],[64,1],[69,1],[69,.5],[71,.5],[69,.5],[67,.5],[66,1],[62,1],[62,1],[71,1],[71,.5],[72,.5],[71,.5],[69,.5],[67,1],[64,1],[62,.5],[62,.5],[64,1],[69,1],[66,1],[67,3]]];
-function playMusic(k){stopMusic();if(!musOn||role!=='host'||!ac())return;const tok=++musTok;musG=AC.createGain();musG.gain.value=.5;musG.connect(AC.destination);const S=SONGS[k%2],bt=.4;
- const go=()=>{if(tok!==musTok)return;let t=AC.currentTime+.05;S.forEach(([m,b])=>{tone(m,t,b*bt*.95,{v:.05,out:musG});tone(m+12,t,b*bt*.6,{v:.02,out:musG,type:'sine'});t+=b*bt});setTimeout(go,(t-AC.currentTime)*1000)};go()}
+function playMusic(k){stopMusic();if(!musOn||role!=='host'||!ac())return;const tok=++musTok;musG=AC.createGain();musG.gain.value=1;musG.connect(AC.destination);const S=SONGS[k%2],bt=.4;
+ const go=()=>{if(tok!==musTok)return;let t=AC.currentTime+.05;S.forEach(([m,b])=>{tone(m,t,b*bt*.95,{v:.2,out:musG});tone(m+12,t,b*bt*.6,{v:.08,out:musG,type:'sine'});t+=b*bt});setTimeout(go,(t-AC.currentTime)*1000)};go()}
 function stopMusic(){musTok++;if(musG){try{musG.gain.setTargetAtTime(0,AC.currentTime,.1)}catch(e){}musG=null}}
-function say(t){if(!voxOn||role!=='host'||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),V=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),f=V.find(v=>/female|samantha|zira|aria|jenny|susan|karen|moira|tessa|hazel|libby|sonia/i.test(v.name))||V.find(v=>/google us english/i.test(v.name))||V[0];if(f)u.voice=f;u.pitch=1.2;u.rate=.97;speechSynthesis.speak(u)}
+function say(t){if(!voxOn||role!=='host'||!window.speechSynthesis)return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t),V=speechSynthesis.getVoices().filter(v=>/^en/i.test(v.lang)),f=V.find(v=>/female|samantha|zira|aria|jenny|susan|karen|moira|tessa|hazel|libby|sonia/i.test(v.name))||V.find(v=>/google us english/i.test(v.name))||V[0];if(f)u.voice=f;u.pitch=1.2;u.rate=.97;setTimeout(()=>speechSynthesis.speak(u),200)}
 function tg(){const d=$('#tg'),b=(id,on,l)=>'<button id="'+id+'" style="opacity:'+(on?1:.4)+'">'+l+'</button>';
- d.innerHTML=(role==='host'?b('tv',voxOn,'🗣️')+b('tm',musOn,'🎵'):'')+b('ts',sfxOn,'🔔');
+ d.innerHTML=(role==='host'&&(!AC||AC.state!=='running')?'<button id="en" style="background:var(--acc);color:#fff">🔊 Click to enable sound</button>':'')+(role==='host'?b('tv',voxOn,'🗣️')+b('tm',musOn,'🎵'):'')+b('ts',sfxOn,'🔔');
  const t=(id,f)=>{const e=$('#'+id);if(e)e.onclick=()=>{f();tg()}};
- t('tv',()=>{voxOn=!voxOn;if(!voxOn&&window.speechSynthesis)speechSynthesis.cancel()});t('tm',()=>{musOn=!musOn;if(!musOn)stopMusic();else if(cm&&cm.s==='q')playMusic(cm.num)});t('ts',()=>{sfxOn=!sfxOn;ac()})}
+ t('en',()=>{ac();sfx('go');say('Sound is on.');if(cm&&cm.s==='q')playMusic(cm.num)});t('tv',()=>{voxOn=!voxOn;if(!voxOn&&window.speechSynthesis)speechSynthesis.cancel()});t('tm',()=>{musOn=!musOn;if(!musOn)stopMusic();else if(cm&&cm.s==='q')playMusic(cm.num)});t('ts',()=>{sfxOn=!sfxOn;ac()})}
 const bk=()=>role==='host'?'<button class="ghost" id="bk">◀ Back</button>':'';
 const bkh=()=>{const b=$('#bk');if(b)b.onclick=()=>send({t:'back'})};
 function img(m,b,sm){return m.img?'<img id="pic" class="pic'+(sm?' sm':'')+'" alt="" src="'+esc(m.img)+'"'+(b?' style="filter:blur(18px)"':'')+'>':'<div class="pic em'+(sm?' sm':'')+'" style="background:'+esc(m.bg||'#888')+'">'+esc(m.e||'🎄')+'</div>'}
@@ -80,7 +80,7 @@ function qv(m){const h=role==='host';
 function rv(m){stopMusic();const h=role==='host',me=m.me||{},ans=m.type==='mc'?m.opts[m.correct]:m.place;
  const top=h?'':'<div class="card"><div class="big2">'+(me.answered?(me.ok?'Correct!':'Not quite.'):'Time’s up!')+'</div><div class="res">+'+me.pts+' points · rank #'+me.rank+' · '+me.score+' total'+(m.type==='map'&&me.answered?' · '+me.km.toLocaleString()+' km away':'')+'</div></div>';
  const body=m.type==='mc'?'<div class="opts">'+m.opts.map((o,i)=>'<button disabled class="'+(i===m.correct?'ok':(!h&&i===me.v?'bad':''))+'">'+(i===m.correct?'✓ ':'')+esc(o)+(h?' <span class="cnt">'+m.counts[i]+'</span>':'')+'</button>').join('')+'</div>':'<div id="mp"></div><p class="fact">Green = correct spot'+(h?', blue = players':', red = your pin')+'</p>';
- app.innerHTML=top+'<div class="card sol"><b>'+(m.type==='mc'?'✓ ':'📍 ')+esc(ans)+'</b><div class="fact" style="font-size:1.1rem;color:inherit">'+(m.tag?'<b>['+m.tag+']</b> ':'')+(m.pct!=null?'<b>'+m.pct+'% got this right.</b> ':'')+esc(m.fact)+'</div></div>'+img(m,0,1)+'<div class="card"><h2>'+esc(m.text)+'</h2>'+body+'</div>'+
+ app.innerHTML=top+'<div class="card sol"><b>'+(m.type==='mc'?'✓ ':'📍 ')+esc(ans)+'</b><div class="fact" style="font-size:1.1rem;color:inherit">'+esc(m.fact)+'</div></div>'+img(m,0,1)+'<div class="card"><h2>'+esc(m.text)+'</h2>'+body+'</div>'+
  (h?'<div class="card"><h2>Scoreboard</h2>'+m.board.map((x,i)=>'<div class="lb"><span>'+(i+1)+'. '+esc(x.name)+'</span><span>'+x.score+(x.gain?' <small>+'+x.gain+'</small>':'')+'</span></div>').join('')+'</div><div class="row"><button id="nx">'+(m.last?'Final results':'Next')+'</button>'+bk()+'</div>':'<p class="fact center">Waiting for the host…</p>');
  if(m.type==='map'){const M=mk($('#mp'),0),pins=(h?m.pins||[]:[]).map(p=>({p,c:'#1368ce',r:2.2}));if(!h&&me.pin)pins.push({p:me.pin,c:'#c0392b',r:3.5});pins.push({p:m.ll,c:'#26890c',r:4.5});M.pins=pins;M.fit([m.ll,...(h?m.pins||[]:me.pin?[me.pin]:[])])}
  if(h){$('#nx').onclick=()=>send({t:'next'});bkh();sfx('rev');say((m.type==='mc'?'The answer is ':'It is ')+ans+'. '+m.fact)}else sfx(me.ok?'ok':'bad')}
@@ -100,5 +100,5 @@ function mk(box,inter,onPick){box.className='mapw';box.innerHTML='<svg viewBox="
   box.onpointermove=e=>{if(!d)return;const r=sv.getBoundingClientRect(),dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.abs(dx)+Math.abs(dy)>5)d.m=1;if(d.m){v.x=d.vx-dx/r.width*v.w;v.y=d.vy-dy/r.width*v.w;set()}};
   box.onpointerup=e=>{if(d&&!d.m&&!box.dataset.lk){const[px,py]=pt(e),ll=[px-180,90-py];M.pins=[{p:ll,c:'#c0392b',r:3.5}];draw();onPick(ll)}d=null}}
  draw();return M}
-tg();conn();if(role==='player'&&!sess)joinForm();
+document.addEventListener('pointerdown',()=>ac());let lastWarn=null;setInterval(()=>{const w=role==='host'&&(!AC||AC.state!=='running');if(w!==lastWarn){lastWarn=w;tg()}},700);tg();conn();if(role==='player'&&!sess)joinForm();
 </script></body></html>
